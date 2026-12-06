@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mira &amp; the Tide-Lantern — a point and click game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #171226; color: #f3e6cf;
+    font-family: Georgia, 'Times New Roman', serif;
+    display: flex; flex-direction: column; align-items: center;
+    overflow: hidden;
+  }
+  #app { width: 1280px; max-width: 100vw; height: 800px; max-height: 100vh;
+    display: flex; flex-direction: column; background: #241c38; position: relative;
+    box-shadow: 0 0 60px rgba(0,0,0,.6); }
+  header { height: 46px; display: flex; align-items: center; gap: 14px; padding: 0 16px;
+    background: #2c2340; border-bottom: 2px solid #4a3a63; flex: none; }
+  header h1 { font-size: 19px; letter-spacing: 1px; color: #ffd98a; white-space: nowrap; }
+  #objective { font-size: 14px; font-style: italic; color: #d8c8a8; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  #steps { font-size: 12px; color: #9a8fb8; white-space: nowrap; font-family: monospace; }
+  #mute-btn { background: #4a3a63; color: #f3e6cf; border: 1px solid #6a5a8a; border-radius: 6px;
+    padding: 4px 10px; cursor: pointer; font-size: 13px; }
+  #mute-btn:hover { background: #5a4a7a; }
+  #scene-wrap { position: relative; height: 556px; flex: none; overflow: hidden; }
+  #scene-wrap svg { display: block; width: 100%; height: 100%; }
+  .hotspot { cursor: pointer; }
+  .hotspot .ring { fill: rgba(255,217,138,.08); stroke: #ffd98a; stroke-width: 2;
+    stroke-dasharray: 10 6; opacity: .85; }
+  .hotspot .ring2 { stroke-width: 3; }
+  .hotspot .dot { fill: #ffd98a; stroke: #7a5a1a; stroke-width: 1.5; }
+  .hotspot .tag rect { fill: rgba(28,20,48,.88); stroke: #ffd98a; stroke-width: 1; }
+  .hotspot .tag text { fill: #ffe9a3; font-size: 14px; font-family: Georgia, serif; text-anchor: middle; }
+  .hotspot:hover .ring, .hotspot.focused .ring { stroke: #fff3c4; fill: rgba(255,217,138,.22); }
+  .hotspot.focused .tag rect { stroke: #fff3c4; stroke-width: 2; }
+  @keyframes mira-bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+  #mira-bob { transform-box: fill-box; }
+  #tooltip { position: fixed; z-index: 30; pointer-events: none; background: rgba(28,20,48,.94);
+    color: #ffe9a3; border: 1px solid #ffd98a; border-radius: 6px; padding: 4px 9px;
+    font-size: 13px; font-style: italic; white-space: nowrap; }
+  #dialog { height: 104px; flex: none; background: #1d1830; border-top: 2px solid #4a3a63;
+    padding: 12px 20px; cursor: pointer; position: relative; }
+  #dialog.hidden { visibility: hidden; }
+  #dialog-who { color: #ffd98a; font-size: 15px; font-weight: bold; letter-spacing: .5px; }
+  #dialog-text { font-size: 17px; line-height: 1.45; margin-top: 4px; min-height: 48px; }
+  #dialog-hint { position: absolute; right: 16px; bottom: 8px; font-size: 12px; color: #9a8fb8; font-style: italic; }
+  #inventory { height: 94px; flex: none; background: #2c2340; border-top: 2px solid #4a3a63;
+    display: flex; align-items: center; gap: 10px; padding: 0 16px; }
+  #inventory .inv-label { font-size: 13px; letter-spacing: 2px; color: #9a8fb8; text-transform: uppercase; }
+  #inventory.armed .inv-label { color: #ffd98a; }
+  #slots { display: flex; gap: 10px; flex: 1; }
+  .slot { width: 120px; height: 68px; background: #3a2f52; border: 2px solid #5a4a7a; border-radius: 8px;
+    color: #f3e6cf; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+    font-family: Georgia, serif; text-align: left; position: relative; }
+  .slot:hover { border-color: #ffd98a; }
+  .slot.selected { border-color: #ffd98a; background: #5a4426; box-shadow: 0 0 12px rgba(255,217,138,.5); }
+  .slot-icon { width: 40px; height: 40px; flex: none; }
+  .slot-icon svg { width: 100%; height: 100%; }
+  .slot-name { font-size: 13px; line-height: 1.2; }
+  .slot-key { position: absolute; top: 3px; right: 6px; font-size: 10px; color: #9a8fb8; font-family: monospace; }
+  #inv-hint { font-size: 12px; color: #9a8fb8; font-style: italic; max-width: 210px; line-height: 1.4; }
+  #again-btn { background: #4a3a63; color: #f3e6cf; border: 1px solid #6a5a8a; border-radius: 6px;
+    padding: 6px 12px; cursor: pointer; font-size: 13px; font-family: Georgia, serif; }
+  #win-panel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(20,14,38,.45); z-index: 20; }
+  #win-panel.hidden { display: none; }
+  #win-card { background: #241c38; border: 2px solid #ffd98a; border-radius: 12px; padding: 28px 36px;
+    text-align: center; box-shadow: 0 10px 50px rgba(0,0,0,.7); max-width: 560px; }
+  #win-card h2 { color: #ffd98a; font-size: 26px; margin-bottom: 10px; }
+  #win-card p { font-size: 16px; line-height: 1.5; color: #e8dcc0; }
+  #win-time { margin-top: 8px; font-size: 13px; color: #9a8fb8; font-family: monospace; }
+  #win-again { margin-top: 16px; background: #b03a2e; color: #fff; border: none; border-radius: 8px;
+    padding: 10px 22px; font-size: 15px; font-family: Georgia, serif; cursor: pointer; }
+  #win-again:hover { background: #c84a3a; }
+  .hidden { display: none !important; }
+  footer { height: 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Mira &amp; the Tide-Lantern</h1>
+    <span id="objective">✦ Light the tide-lantern before the fog-ship Wren sails in.</span>
+    <span id="steps">steps 0 · 00:00</span>
+    <button id="mute-btn" type="button">🔊 sound</button>
+  </header>
+  <div id="scene-wrap"></div>
+  <div id="dialog" class="hidden">
+    <div id="dialog-who">Mira</div>
+    <div id="dialog-text"></div>
+    <div id="dialog-hint">click to continue ▸</div>
+  </div>
+  <div id="inventory">
+    <span class="inv-label">Satchel</span>
+    <div id="slots"></div>
+    <span id="inv-hint">Click an item, then a hotspot. Keys 1–5 select, Tab cycles, Enter uses.</span>
+    <button id="again-btn" type="button">↺ start over</button>
+  </div>
+  <div id="win-panel" class="hidden">
+    <div id="win-card">
+      <h2>⚓ The Wren finds her way home</h2>
+      <p>The tide-lantern burns gold across the fog, and the little ship slides safe into Gullrest harbour. Mira keeps the light — and the harbour keeps Mira.</p>
+      <p id="win-time"></p>
+      <button id="win-again" type="button">Play again</button>
+    </div>
+  </div>
+</div>
+<div id="tooltip" class="hidden"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

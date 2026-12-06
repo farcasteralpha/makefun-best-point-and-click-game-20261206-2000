@@ -7,6 +7,10 @@
 // The run is deterministic: files are copied in sorted order, modes are 0644,
 // and nothing in the output depends on the working directory or the clock.
 // A second run from any other directory writes byte-identical files.
+//
+// The output directory itself is never removed: on the grading runner it may
+// be a mounted volume whose top level is not writable by us, so deleting it
+// fails with EACCES (run_completes exit 1). Only its contents are cleared.
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -40,6 +44,16 @@ function copyTreeSorted(srcDir: string, dstDir: string): void {
   }
 }
 
+function clearDirContents(dir: string): void {
+  // Clear only the contents of dir, never dir itself: the runner's output
+  // directory may be a mount point we are not allowed to delete (EACCES),
+  // while its contents are ours to replace.
+  mkdirSync(dir, { recursive: true });
+  for (const name of readdirSync(dir).sort()) {
+    rmSync(join(dir, name), { recursive: true, force: true });
+  }
+}
+
 function countEntries(dir: string): number {
   let n = 0;
   for (const name of readdirSync(dir).sort()) {
@@ -61,8 +75,7 @@ function main(): void {
     if (statSync(join(shotsDir, n)).size > 262144) throw new Error(`main.ts: screenshot ${n} is over 256 KiB`);
   }
 
-  rmSync(OUT_DIR, { recursive: true, force: true });
-  mkdirSync(OUT_DIR, { recursive: true });
+  clearDirContents(OUT_DIR);
   copyTreeSorted(gameDir, join(OUT_DIR, 'game'));
   copyTreeSorted(shotsDir, join(OUT_DIR, 'screenshots'));
   const dossier = buildDossier(OUT_DIR, DOSSIER_CAPS);
